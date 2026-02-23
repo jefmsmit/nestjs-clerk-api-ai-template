@@ -5,5 +5,11 @@
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "transformIgnorePatterns": [
+    "node_modules/(?!uuid)"
+  ],
+  "setupFilesAfterEnv": [
+      "<rootDir>/../src/common/test-utils/test-transactions-setup.ts"
+    ]
 }
