@@ -279,3 +279,36 @@ Migrations are required for every new or changed entity. Always implement both `
    ```bash
    npm run migration:run
    ```
+
+### Adding a Seeder
+
+Seeders populate the database with initial or test data. All seeders use `typeorm-extension` and run against a clean database (schema is dropped and recreated before seeding).
+
+**Steps:**
+
+1. **Create** `src/database/<feature>.seeder.ts` implementing `Seeder`:
+   ```typescript
+   import { DataSource } from 'typeorm';
+   import { Seeder, SeederFactoryManager } from 'typeorm-extension';
+   import { MyEntity } from '../<feature>/<feature>.entity';
+
+   export class MyEntitySeeder implements Seeder {
+     public async run(
+       dataSource: DataSource,
+       _factoryManager: SeederFactoryManager,
+     ): Promise<any> {
+       const repo = dataSource.getRepository(MyEntity);
+       await repo.save({ /* fields */ });
+     }
+   }
+   ```
+
+2. **Register** the seeder in `src/database/seed.ts` by adding it to the `seeds` array:
+   ```typescript
+   seeds: [MainSeeder, UserSeeder, MyEntitySeeder],
+   ```
+
+3. **Run** all seeders:
+   ```bash
+   npm run db:schema:seed
+   ```
