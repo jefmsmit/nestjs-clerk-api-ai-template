@@ -119,12 +119,12 @@ Use this when adding a new set of REST endpoints where the entity and module do 
 **Implementation order:**
 
 1. **Module** — follow _Adding a Module_ first; the entity must live inside it
-2. **Entity** — follow _Adding a New Entity_
+2. **Entity** — follow _Adding a New Entity_ (includes repo tests if custom repo)
 3. **Migration** — follow _Adding a Migration_
-4. **BaseService** — follow _Adding a Service_ using `BaseService<Entity>`
-5. **CompositeService** (if needed) — follow _Adding a Service_ using `CompositeService`; add it as a provider in the module
+4. **BaseService** — follow _Adding a Service_ using `BaseService<Entity>` (includes unit tests)
+5. **CompositeService** (if needed) — follow _Adding a Service_ using `CompositeService`; add it as a provider in the module (includes unit tests)
 6. **DTOs** — follow _Adding DTOs_; update the module if needed
-7. **Controller** — follow _Adding a Controller_; update the module to register it
+7. **Controller** — follow _Adding a Controller_; update the module to register it (includes e2e tests)
 
 ### Adding a New Entity
 
@@ -135,7 +135,7 @@ Use this when adding a new set of REST endpoints where the entity and module do 
 1. **Entity** (`src/<feature>/<feature>.entity.ts`) — always required. Extend `BaseEntity`.
 
 2. **Repository** — choose one:
-   - **Custom repo** (`src/<feature>/<feature>.repo.ts`): Only if you need custom queries. Extend `Repository<Entity>`. See `UserRepo` for the pattern.
+   - **Custom repo** (`src/<feature>/<feature>.repo.ts`): Only if you need custom queries. Extend `Repository<Entity>`. See `UserRepo` for the pattern. Write a unit test in `src/<feature>/<feature>.repo.spec.ts` covering each custom query method — both the found and not-found cases.
    - **No custom repo**: Inject `@InjectRepository(Entity) private repo: Repository<Entity>` directly wherever needed.
 
 3. **Module** (`src/<feature>/<feature>.module.ts`) — import `TypeOrmModule.forFeature([Entity])`. Register the custom repo as a provider and export it if other modules need it.
@@ -169,7 +169,18 @@ Services are the sole business logic layer — controllers and other consumers m
    - `T` is the returned entity or array of entities
    - `E` is a union of the error types that can occur for that specific operation. Available errors: `NotFoundError`, `AlreadyExistsError`, `InvalidUpdateError`, `InvalidAccessError` (all in `src/common/errors/`)
 
-4. **Register** the service as a provider in its module. Export it if other modules need to consume it.
+4. **Tests** — write a unit test in `src/<feature>/<feature>.service.spec.ts` for every method not inherited from `BaseService`. Spin up `AppModule` and the feature module against the live database. Cover both the success path (`isOk()`) and every error path (`isErr()`) for each method. Use `generateId()` and `generateEmail()` from `src/common/test-utils/test-data.ts` to generate test data:
+   ```typescript
+   beforeAll(async () => {
+     moduleRef = await Test.createTestingModule({
+       imports: [AppModule, FeatureModule],
+       providers: [FeatureService, FeatureRepo],
+     }).compile();
+     service = moduleRef.get<FeatureService>(FeatureService);
+   });
+   ```
+
+5. **Register** the service as a provider in its module. Export it if other modules need to consume it.
 
 ### Adding DTOs
 
@@ -211,6 +222,23 @@ Controllers are thin HTTP adapters — zero business logic. They call a service,
 5. **Swagger** — decorate the class with `@ApiTags('...')` and `@ApiBearerAuth()`. Decorate each method with `@ApiOperation`, `@ApiOkResponse` (referencing the DTO type), and appropriate error response decorators (`@ApiNotFoundResponse`, etc.).
 
 6. **Register** the controller in its module's `controllers` array.
+
+7. **E2E tests** — create `test/<feature>/<feature>.e2e-spec.ts`. Spin up the full app and use `supertest` to hit each endpoint. Every endpoint must cover:
+   - No auth token → 403
+   - Invalid auth token → 403
+   - Happy path → expected 2xx with correct DTO shape
+   - Every error condition the controller can return (404, 409, 400, etc.)
+
+   Use `TEST_USER_JWT` from `process.env` for authenticated requests. See `test/user/users.e2e-spec.ts` for the setup pattern:
+   ```typescript
+   beforeAll(async () => {
+     const moduleFixture = await Test.createTestingModule({
+       imports: [AppModule, FeatureModule],
+     }).compile();
+     app = moduleFixture.createNestApplication();
+     await app.init();
+   });
+   ```
 
 ### Adding a Module
 
