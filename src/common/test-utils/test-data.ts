@@ -11,13 +11,8 @@ let cachedUserService: UserService;
 const getModuleRef = async () => {
   if (!cachedModuleRef) {
     cachedModuleRef = await Test.createTestingModule({
-      providers: [
-        UserService,
-      ],
-      imports: [
-        AppModule,
-        UserModule,
-      ],
+      providers: [UserService],
+      imports: [AppModule, UserModule],
     }).compile();
   }
 
@@ -46,4 +41,3 @@ export const getTestUser = async (): Promise<User> => {
   const result = await userService.getByEmail('test@test.com');
   return result._unsafeUnwrap();
 };
-

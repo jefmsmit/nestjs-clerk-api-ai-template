@@ -9,6 +9,6 @@ import { UserController } from './user.controller';
   imports: [TypeOrmModule.forFeature([User])],
   providers: [UserRepo, UserService],
   exports: [UserService, UserRepo, TypeOrmModule.forFeature([User])],
-  controllers: [UserController]
+  controllers: [UserController],
 })
 export class UserModule {}

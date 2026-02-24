@@ -7,6 +7,7 @@ import { verifyToken } from '@clerk/backend';
 import { ConfigService } from '@nestjs/config';
 import { UserService } from '../user/user.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import type { Request } from 'express';
 
 @Injectable()
 export class ClerkAuthGuard extends AuthGuard('clerk') {
@@ -30,7 +31,9 @@ export class ClerkAuthGuard extends AuthGuard('clerk') {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest();
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { user: unknown }>();
     const token = this.extractTokenFromHeader(request);
 
     if (!token) {
@@ -65,7 +68,7 @@ export class ClerkAuthGuard extends AuthGuard('clerk') {
         return false;
       }
 
-      request['user'] = userResult.value;
+      request.user = userResult.value;
     } catch (error) {
       console.log(error);
       return false;
@@ -73,8 +76,10 @@ export class ClerkAuthGuard extends AuthGuard('clerk') {
     return true;
   }
 
-  private extractTokenFromHeader(request: Request): string | undefined {
-    const [type, token] = request.headers['authorization']?.split(' ') ?? [];
+  private extractTokenFromHeader(
+    request: Request & { user: unknown },
+  ): string | undefined {
+    const [type, token] = request.headers.authorization?.split(' ') ?? [];
     return type === 'Bearer' ? token : undefined;
   }
 }

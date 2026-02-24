@@ -1,7 +1,11 @@
 import { errAsync, okAsync, Result } from 'neverthrow';
 import { NotFoundError } from '../errors/NotFoundError';
 import { AlreadyExistsError } from '../errors/AlreadyExistsError';
-import { type BaseEntity, type CreateEntity, type UpdateEntity } from '../repository/BaseEntity';
+import {
+  type BaseEntity,
+  type CreateEntity,
+  type UpdateEntity,
+} from '../repository/BaseEntity';
 import { Repository } from 'typeorm';
 import { InvalidUpdateError } from '../errors/InvalidUpdateError';
 import { Propagation, Transactional } from 'typeorm-transactional';
@@ -11,6 +15,7 @@ export abstract class BaseService<Entity extends BaseEntity> {
 
   @Transactional({ propagation: Propagation.SUPPORTS })
   async read(id: string): Promise<Result<Entity, NotFoundError>> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
     const entity = await this.repo.findOneBy({ id: id } as any);
 
     if (entity) {

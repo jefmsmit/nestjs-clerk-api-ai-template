@@ -31,7 +31,7 @@ let cachedDataSource: DataSource;
           entities: [`${__dirname}/**/*.entity{.ts,.js}`],
         };
       },
-      async dataSourceFactory(options) {
+      dataSourceFactory(options) {
         if (!options) {
           throw new Error('Invalid options passed');
         }
@@ -41,7 +41,7 @@ let cachedDataSource: DataSource;
           addTransactionalDataSource(cachedDataSource);
         }
 
-        return cachedDataSource;
+        return Promise.resolve(cachedDataSource);
       },
     }),
     UserModule,

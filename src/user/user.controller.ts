@@ -5,11 +5,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import {
-  Controller,
-  Get,
-  NotFoundException,
-} from '@nestjs/common';
+import { Controller, Get, NotFoundException } from '@nestjs/common';
 import { UserService } from './user.service';
 import { User } from './user.entity';
 import { UserDto } from './user.dto';
@@ -26,10 +22,8 @@ export class UserController {
   @ApiNotFoundResponse()
   @ApiBearerAuth()
   @Get('/current')
-  async getUserOwnedGames(
-    @CurrentUser() currentUser: User,
-  ): Promise<UserDto> {
-    const result = await this.userService.getByEmail(currentUser.email)
+  async getUserOwnedGames(@CurrentUser() currentUser: User): Promise<UserDto> {
+    const result = await this.userService.getByEmail(currentUser.email);
 
     if (result.isErr()) {
       throw new NotFoundException(result.error);
@@ -37,5 +31,4 @@ export class UserController {
 
     return new UserDto(result.value);
   }
-
 }

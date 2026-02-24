@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { initializeTransactionalContext } from 'typeorm-transactional';
 import { AppModule } from '../../src/app.module';
 import { UserDto } from '../../src/user/user.dto';
 import { UserModule } from '../../src/user/user.module';
@@ -25,7 +24,7 @@ describe('User Endpoints (e2e)', () => {
   describe('GET /users/current', () => {
     let userToken: string;
 
-    beforeEach(async () => {
+    beforeEach(() => {
       userToken = process.env.TEST_USER_JWT || '';
     });
 
@@ -52,7 +51,7 @@ describe('User Endpoints (e2e)', () => {
         .expect(200)
         .then((response) => {
           const user = response.body as UserDto[];
-          
+
           // Verify the structure of the returned user
           expect(user).toHaveProperty('id');
           expect(user).toHaveProperty('email');

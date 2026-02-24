@@ -1,4 +1,4 @@
-import { Column, Entity, OneToMany } from 'typeorm';
+import { Column, Entity } from 'typeorm';
 import { BaseEntity } from '../common/repository/BaseEntity';
 
 @Entity({ name: 'users' })
@@ -14,5 +14,4 @@ export class User extends BaseEntity {
 
   @Column({ name: 'external_id', nullable: true })
   externalId: string;
-
 }

@@ -12,7 +12,7 @@ const dataSourceOptions: DataSourceOptions & SeederOptions = {
 
 const dataSource = new DataSource(dataSourceOptions);
 
-dataSource.initialize().then(async () => {
+void dataSource.initialize().then(async () => {
   await dataSource.synchronize(true);
   await runSeeders(dataSource);
   process.exit();

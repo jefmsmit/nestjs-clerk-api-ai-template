@@ -116,7 +116,7 @@ describe('UserService', () => {
       const firstName = generateId();
 
       const result = await service.createOrUpdateByEmail(email, {
-        externalId, 
+        externalId,
         email,
         lastName,
         firstName,
