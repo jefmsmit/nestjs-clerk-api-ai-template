@@ -101,3 +101,181 @@ Available at `http://localhost:3001/api` when running locally. Controllers use `
 ### Module Structure
 
 Each feature module follows: `*.entity.ts` → `*.repo.ts` → `*.service.ts` → `*.controller.ts` → `*.module.ts`. The `UserModule` exports its service and repo so they can be consumed by `AppModule` and other modules.
+
+## Procedures
+
+### Creating a New Feature (entity + module + service + controller)
+
+Use this when adding a new set of REST endpoints where the entity and module do not yet exist.
+
+**Gather requirements first — ask all of these before writing any code:**
+
+1. What are the entity's fields and their types?
+2. Does it need custom queries beyond basic CRUD? → determines whether a custom repo is needed
+3. Does it need to aggregate data across other entities? → determines whether a `CompositeService` is needed (in addition to the `BaseService`)
+4. Should the module be top-level (`AppModule`) or nested inside a parent module?
+5. What HTTP endpoints are needed, and who can access them (authenticated or public)?
+
+**Implementation order:**
+
+1. **Module** — follow _Adding a Module_ first; the entity must live inside it
+2. **Entity** — follow _Adding a New Entity_
+3. **Migration** — follow _Adding a Migration_
+4. **BaseService** — follow _Adding a Service_ using `BaseService<Entity>`
+5. **CompositeService** (if needed) — follow _Adding a Service_ using `CompositeService`; add it as a provider in the module
+6. **DTOs** — follow _Adding DTOs_; update the module if needed
+7. **Controller** — follow _Adding a Controller_; update the module to register it
+
+### Adding a New Entity
+
+**Before starting:** Ask whether the entity's module should be top-level (imported into `AppModule`) or nested inside an existing parent module.
+
+**Steps:**
+
+1. **Entity** (`src/<feature>/<feature>.entity.ts`) — always required. Extend `BaseEntity`.
+
+2. **Repository** — choose one:
+   - **Custom repo** (`src/<feature>/<feature>.repo.ts`): Only if you need custom queries. Extend `Repository<Entity>`. See `UserRepo` for the pattern.
+   - **No custom repo**: Inject `@InjectRepository(Entity) private repo: Repository<Entity>` directly wherever needed.
+
+3. **Module** (`src/<feature>/<feature>.module.ts`) — import `TypeOrmModule.forFeature([Entity])`. Register the custom repo as a provider and export it if other modules need it.
+
+4. **Register the module** — import into `AppModule` (top-level) or into the parent feature module (nested).
+
+5. **Migration** — always required for any new or changed entity:
+   ```bash
+   npm run migration:create --name=create-<feature>
+   ```
+   Then implement `up` and `down` in the generated file.
+
+### Adding a Service
+
+Services are the sole business logic layer — controllers and other consumers must never access repos directly. Services are also the transaction boundary; use `@Transactional()` to demarcate writes.
+
+**Choose the base class:**
+
+- **`BaseService<Entity>`** — when the service is a direct abstraction over a single entity's persistence. It provides `read`, `create`, and `update` out of the box. The repo it receives must live in the same module.
+- **`CompositeService`** — when the service aggregates data or behaviour across multiple entities by coordinating other `BaseService` instances. A `CompositeService` should only call other services, never access repos directly.
+
+**Steps:**
+
+1. **Create** `src/<feature>/<feature>.service.ts`.
+   - For `BaseService`: `extends BaseService<Entity>`, inject the repo in the constructor.
+   - For `CompositeService`: `extends CompositeService`, inject the required services in the constructor.
+
+2. **Transactions** — annotate write methods with `@Transactional()`. Read-only methods that need to participate in a caller's transaction can use `@Transactional({ propagation: Propagation.SUPPORTS })`.
+
+3. **Return types** — all methods return `Promise<Result<T, E>>` using `neverthrow`. Never throw; use `okAsync` / `errAsync`.
+   - `T` is the returned entity or array of entities
+   - `E` is a union of the error types that can occur for that specific operation. Available errors: `NotFoundError`, `AlreadyExistsError`, `InvalidUpdateError`, `InvalidAccessError` (all in `src/common/errors/`)
+
+4. **Register** the service as a provider in its module. Export it if other modules need to consume it.
+
+### Adding DTOs
+
+DTOs are the only types controllers may return or accept as request bodies. Each feature needs a response DTO, and a create/update DTO for any write endpoints.
+
+**Response DTO** (`src/<feature>/<feature>.dto.ts`):
+- Extend `BaseDto` (`src/common/dto/base.dto.ts`) — provides `id`, `createdAt`, `updatedAt`
+- Constructor accepts the entity and maps each field explicitly
+- Decorate every field with `@ApiProperty()` for Swagger
+
+**Create/Update DTOs** — use the utility types from `src/common/dto/create.dto.ts`:
+- `CreateDto<Entity>` — omits `id`, `createdAt`, `updatedAt`; use as the `@Body()` type on POST endpoints
+- `UpdateDto<Entity>` — same omissions but all fields optional; use as the `@Body()` type on PATCH endpoints
+
+### Adding a Controller
+
+Controllers are thin HTTP adapters — zero business logic. They call a service, unwrap the `Result`, and either return a DTO or throw a NestJS HTTP exception.
+
+**Steps:**
+
+1. **Create** `src/<feature>/<feature>.controller.ts`. Inject the relevant service(s) in the constructor — never a repo.
+
+2. **DTOs** — controllers must never return raw entities.
+   - **Response**: return a DTO that extends `BaseDto` (`src/common/dto/base.dto.ts`), constructed from the entity.
+   - **Create request body**: accept a `CreateDto<Entity>` (`@Body()`).
+   - **Update request body**: accept an `UpdateDto<Entity>` (`@Body()`). Note: `UpdateDto` does not exist yet and will need to be created when first needed.
+
+3. **Unwrap results** — map each `Result` error type to the appropriate NestJS HTTP exception:
+   ```typescript
+   const result = await this.service.doSomething(id);
+   if (result.isErr()) {
+     throw new NotFoundException(result.error);
+   }
+   return new FeatureDto(result.value);
+   ```
+
+4. **Auth** — all routes are authenticated by default via the global `ClerkAuthGuard`. Use `@Public()` to opt out. Use `@CurrentUser()` to inject the authenticated `User`.
+
+5. **Swagger** — decorate the class with `@ApiTags('...')` and `@ApiBearerAuth()`. Decorate each method with `@ApiOperation`, `@ApiOkResponse` (referencing the DTO type), and appropriate error response decorators (`@ApiNotFoundResponse`, etc.).
+
+6. **Register** the controller in its module's `controllers` array.
+
+### Adding a Module
+
+**Before starting:** Ask whether the module should be top-level (imported into `AppModule`) or nested inside an existing parent module.
+
+**Steps:**
+
+1. **Create** `src/<feature>/<feature>.module.ts`.
+
+2. **Imports** — if the module owns an entity, import `TypeOrmModule.forFeature([Entity])`.
+
+3. **Providers** — register the custom repo (if any) and service(s).
+
+4. **Controllers** — register the controller (if any).
+
+5. **Exports** — export anything other modules need to consume:
+   - Export the service if other modules will call it.
+   - Export the custom repo and re-export `TypeOrmModule.forFeature([Entity])` if other modules need to inject the repo or `Repository<Entity>` directly. See `UserModule` for this pattern.
+
+6. **Register the module** — import into `AppModule` (top-level) or into the parent feature module (nested).
+
+### Adding a New Error Type
+
+Before creating a new error type, check whether an existing one fits: `NotFoundError`, `AlreadyExistsError`, `InvalidUpdateError`, `InvalidAccessError` (all in `src/common/errors/`). Add a new type only when none of the existing ones accurately describe the failure condition.
+
+**Steps:**
+
+1. **Create** `src/common/errors/<ErrorName>.ts`:
+   ```typescript
+   export class <ErrorName> extends Error {}
+   ```
+
+2. **Map to an HTTP exception** in any controller that handles it:
+
+   | Error | HTTP Exception |
+   |---|---|
+   | `NotFoundError` | `NotFoundException` (404) |
+   | `AlreadyExistsError` | `ConflictException` (409) |
+   | `InvalidUpdateError` | `BadRequestException` (400) |
+   | `InvalidAccessError` | `ForbiddenException` (403) |
+
+   Choose the HTTP exception that best matches the semantics of the new error and apply it consistently across all controllers that use it.
+
+### Adding a Migration
+
+Migrations are required for every new or changed entity. Always implement both `up` and `down` — `down` must fully reverse `up` wherever possible.
+
+**Steps:**
+
+1. **Scaffold** the migration:
+   ```bash
+   npm run migration:create --name=<descriptive_name>
+   ```
+   This generates a timestamped file in `src/database/migrations/`.
+
+2. **Implement `up`**:
+   - **New table**: use `queryRunner.createTable()` with `Table` and `TableColumn` from `typeorm`. Always spread `standardColumns` from `src/database/migration.helpers.ts` — these provide `id`, `created_at`, and `updated_at`.
+   - **Alter existing table**: use `queryRunner.addColumn()`, `queryRunner.dropColumn()`, `queryRunner.changeColumn()`, etc.
+   - Column names must be `snake_case` to match the `name` property on the entity's `@Column` decorators.
+
+3. **Implement `down`** to fully reverse `up`:
+   - Drop tables created in `up` with `queryRunner.dropTable()`.
+   - Remove columns added in `up` with `queryRunner.dropColumn()`.
+
+4. **Run** the migration:
+   ```bash
+   npm run migration:run
+   ```
