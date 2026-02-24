@@ -8,8 +8,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   const config = new DocumentBuilder()
-    .setTitle('Bingo')
-    .setDescription('The Bingo API')
+    .setTitle('Replace With Your Title')
+    .setDescription('Replace With Your Description')
     .setVersion('1.0')
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
