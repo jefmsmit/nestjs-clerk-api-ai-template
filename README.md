@@ -1,5 +1,7 @@
 # NestJS + Clerk + TypeORM API Template
 
+[![CI](https://github.com/jefmsmit/nestjs-clerk-api-ai-template/actions/workflows/ci.yml/badge.svg)](https://github.com/jefmsmit/nestjs-clerk-api-ai-template/actions/workflows/ci.yml)
+
 A starting point for building TypeScript REST APIs with NestJS, Clerk authentication, and PostgreSQL via TypeORM. Built with best practices baked in — and a comprehensive `CLAUDE.md` to help AI assistants (like Claude Code) build features correctly from day one.
 
 ## What's Included
