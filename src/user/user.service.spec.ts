@@ -108,6 +108,35 @@ describe('UserService', () => {
     });
   });
 
+  describe('list', () => {
+    it('should return a Page with the correct shape', async () => {
+      const result = await service.list({ page: 1, limit: 20 });
+      expect(result.isOk()).toEqual(true);
+      const page = result._unsafeUnwrap();
+      expect(Array.isArray(page.items)).toBe(true);
+      expect(page).toHaveProperty('totalItems');
+      expect(page).toHaveProperty('currentPage', 1);
+      expect(page).toHaveProperty('pageSize', 20);
+    });
+
+    it('should respect limit param', async () => {
+      const result = await service.list({ page: 1, limit: 1 });
+      expect(result.isOk()).toEqual(true);
+      const page = result._unsafeUnwrap();
+      expect(page.items.length).toBeLessThanOrEqual(1);
+      expect(page.pageSize).toEqual(1);
+    });
+
+    it('should calculate totalPages correctly', async () => {
+      const result = await service.list({ page: 1, limit: 3 });
+      expect(result.isOk()).toEqual(true);
+      const page = result._unsafeUnwrap();
+      expect(page.totalPages).toEqual(
+        Math.ceil(page.totalItems / page.pageSize),
+      );
+    });
+  });
+
   describe('createOrUpdateByEmail', () => {
     it('should create a new user', async () => {
       const externalId = generateId();

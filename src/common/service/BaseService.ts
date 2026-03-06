@@ -9,6 +9,8 @@ import {
 import { Repository } from 'typeorm';
 import { InvalidUpdateError } from '../errors/InvalidUpdateError';
 import { Propagation, Transactional } from 'typeorm-transactional';
+import { Page } from '../pagination/page.type';
+import { PaginationParams } from '../pagination/pagination-params.dto';
 
 export abstract class BaseService<Entity extends BaseEntity> {
   protected constructor(protected readonly repo: Repository<Entity>) {}
@@ -57,5 +59,21 @@ export abstract class BaseService<Entity extends BaseEntity> {
 
     await this.repo.save({ ...entityResult.value, ...data });
     return await this.read(id);
+  }
+
+  @Transactional({ propagation: Propagation.SUPPORTS })
+  async list(params: PaginationParams): Promise<Result<Page<Entity>, never>> {
+    const { page, limit } = params;
+    const [items, totalItems] = await this.repo.findAndCount({
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return okAsync({
+      items,
+      totalItems,
+      totalPages: Math.ceil(totalItems / limit),
+      currentPage: page,
+      pageSize: limit,
+    });
   }
 }

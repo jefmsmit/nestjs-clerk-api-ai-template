@@ -236,6 +236,7 @@ Controllers are thin HTTP adapters — zero business logic. They call a service,
        imports: [AppModule, FeatureModule],
      }).compile();
      app = moduleFixture.createNestApplication();
+     app.useGlobalPipes(new ValidationPipe({ transform: true }));
      await app.init();
    });
    ```
@@ -340,3 +341,31 @@ Seeders populate the database with initial or test data. All seeders use `typeor
    ```bash
    npm run db:schema:seed
    ```
+
+### Pagination
+
+All list endpoints use offset/page-based pagination via shared types in `src/common/pagination/`.
+
+**Types:**
+- **`PaginationParams`** (`src/common/pagination/pagination-params.dto.ts`) — query param class. `page` defaults to 1, `limit` defaults to 20, max limit is 100. `ValidationPipe({ transform: true })` converts string params to numbers.
+- **`Page<T>`** (`src/common/pagination/page.type.ts`) — plain interface used by the service layer: `{ items, totalItems, totalPages, currentPage, pageSize }`.
+- **`PageDto<TDto>`** (`src/common/pagination/page.dto.ts`) — generic controller response. Accepts a mapper function to convert entities to DTOs.
+
+**In a service:**
+
+`BaseService` provides `list(params: PaginationParams): Promise<Result<Page<Entity>, never>>` for free — no additional implementation needed. Override it in the feature service for custom filtering.
+
+**In a controller:**
+
+```typescript
+@Get()
+async listItems(@Query() params: PaginationParams): Promise<PageDto<ItemDto>> {
+  const result = await this.itemService.list(params);
+  if (result.isErr()) {
+    throw new Error('Unexpected error listing items');
+  }
+  return new PageDto(result.value, (i) => new ItemDto(i as Item));
+}
+```
+
+**E2E setup:** Add `app.useGlobalPipes(new ValidationPipe({ transform: true }))` before `app.init()` to enable validation (400s for out-of-range params).
