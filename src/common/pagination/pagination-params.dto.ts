@@ -10,11 +10,11 @@ export class PaginationParams {
   @Type(() => Number)
   page: number = 1;
 
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 100 })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(100)
   @Type(() => Number)
-  limit: number = 20;
+  limit: number = 50;
 }

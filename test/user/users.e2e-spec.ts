@@ -60,7 +60,7 @@ describe('User Endpoints (e2e)', () => {
         .expect(200)
         .then(({ body }) => {
           expect(body).toHaveProperty('currentPage', 1);
-          expect(body).toHaveProperty('pageSize', 20);
+          expect(body).toHaveProperty('pageSize', 50);
         }));
 
     it('should return 400 when limit exceeds 100', () =>

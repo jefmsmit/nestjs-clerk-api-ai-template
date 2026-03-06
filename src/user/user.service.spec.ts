@@ -110,13 +110,13 @@ describe('UserService', () => {
 
   describe('list', () => {
     it('should return a Page with the correct shape', async () => {
-      const result = await service.list({ page: 1, limit: 20 });
+      const result = await service.list({ page: 1, limit: 50 });
       expect(result.isOk()).toEqual(true);
       const page = result._unsafeUnwrap();
       expect(Array.isArray(page.items)).toBe(true);
       expect(page).toHaveProperty('totalItems');
       expect(page).toHaveProperty('currentPage', 1);
-      expect(page).toHaveProperty('pageSize', 20);
+      expect(page).toHaveProperty('pageSize', 50);
     });
 
     it('should respect limit param', async () => {

@@ -32,7 +32,7 @@ export class UserController {
     if (result.isErr()) {
       throw new Error('Unexpected error listing users');
     }
-    return new PageDto(result.value, (u) => new UserDto(u as User));
+    return new PageDto(result.value, (u) => new UserDto(u));
   }
 
   @ApiOperation({ summary: 'Get the current user' })
